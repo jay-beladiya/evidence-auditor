@@ -1,0 +1,111 @@
+"""The evidence auditor — the star of the project.
+
+Takes the query + retrieved chunks and produces an AuditVerdict BEFORE any
+answer is generated. v0 is a single LLM call with forced function calling:
+claim extraction -> pairwise consistency -> verdict.
+
+TODO(v1): calibrate confidence against evals/questions.jsonl (the labels are
+          ground truth — plot reliability diagrams).
+TODO(v2): replace the pairwise consistency step with a cheap NLI model
+          (e.g. DeBERTa entailment) so the auditor doesn't cost a full LLM
+          call per query. Keep the LLM path as fallback for long chunks.
+"""
+
+from __future__ import annotations
+
+from .config import AUDITOR_MODEL
+from .llm import chat_structured
+from .schemas import AuditVerdict, RetrievedChunk
+
+AUDITOR_SYSTEM = """\
+You are an evidence auditor for a retrieval system. You do NOT answer the user's question.
+Your only job is to judge whether the retrieved chunks can answer it.
+
+Work in three steps:
+1. CLAIM EXTRACTION: from each chunk, extract the atomic claims relevant to the query.
+   Ignore chunk content irrelevant to the query.
+2. PAIRWISE CONSISTENCY: compare claims across chunks. Two claims conflict when they cannot
+   both be true (different values for the same fact, e.g. "15 days PTO" vs "20 days PTO").
+   Claims about the same topic at different specificity are NOT conflicts.
+3. VERDICT:
+   - "sufficient": the claims collectively answer the query, no conflicts among the claims
+     that matter for this query.
+   - "insufficient": chunks are topically related but the answer is not actually present.
+     Do not credit vague or adjacent information as an answer.
+   - "contradictory": two or more chunks give incompatible answers to this query.
+     List every conflicting claim pair.
+
+Judge only relative to the query. Conflicts between claims irrelevant to the query do not
+make the verdict "contradictory".
+"""
+
+_CLAIM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "chunk_id": {"type": "string"},
+        "text": {"type": "string"},
+    },
+    "required": ["chunk_id", "text"],
+}
+
+VERDICT_TOOL = {
+    "name": "submit_verdict",
+    "description": "Submit the structured audit verdict.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "label": {
+                "type": "string",
+                "enum": ["sufficient", "insufficient", "contradictory"],
+            },
+            "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+            "reasoning": {"type": "string"},
+            "supporting_chunk_ids": {"type": "array", "items": {"type": "string"}},
+            "conflicts": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "claim_a": _CLAIM_SCHEMA,
+                        "claim_b": _CLAIM_SCHEMA,
+                        "explanation": {"type": "string"},
+                    },
+                    "required": ["claim_a", "claim_b", "explanation"],
+                },
+            },
+        },
+        "required": ["label", "confidence", "reasoning", "supporting_chunk_ids"],
+    },
+}
+
+
+def audit(query: str, retrieved: list[RetrievedChunk]) -> AuditVerdict:
+    """Run the evidence audit. Returns a typed verdict that gates generation."""
+    context = "\n\n---\n\n".join(
+        f"[{r.chunk.chunk_id}] (date: {r.chunk.metadata.doc_date}, "
+        f"version: {r.chunk.metadata.version or 'n/a'})\n{r.chunk.text}"
+        for r in retrieved
+    )
+
+    raw = chat_structured(
+        model=AUDITOR_MODEL,
+        system=AUDITOR_SYSTEM,
+        user=f"Query: {query}\n\nRetrieved chunks:\n\n{context}",
+        tool=VERDICT_TOOL,
+    )
+    verdict = AuditVerdict.model_validate(raw)
+    return _sanitize_chunk_ids(verdict)
+
+
+def _sanitize_chunk_ids(verdict: AuditVerdict) -> AuditVerdict:
+    """Models sometimes echo chunk ids with the display brackets ('[id]').
+    Strip them so downstream id matching (resolver, citations) works."""
+
+    def clean(chunk_id: str) -> str:
+        return chunk_id.strip().strip("[]")
+
+    verdict.supporting_chunk_ids = [clean(c) for c in verdict.supporting_chunk_ids]
+    for pair in verdict.conflicts:
+        pair.claim_a.chunk_id = clean(pair.claim_a.chunk_id)
+        pair.claim_b.chunk_id = clean(pair.claim_b.chunk_id)
+    return verdict

@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.index/
+evals/results_raw*.jsonl
+.venv/
+venv/
+*.egg-info/
+dist/
+.pytest_cache/
+.ruff_cache/
+.env
