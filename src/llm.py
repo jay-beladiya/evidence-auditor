@@ -17,7 +17,14 @@ import json
 import re
 import time
 
-from openai import OpenAI, RateLimitError
+try:
+    from openai import OpenAI, RateLimitError
+except ImportError:  # lightweight installs (e.g. CI) may omit openai;
+    # importing this module must still work for parsing/tests.
+    OpenAI = None  # type: ignore[assignment,misc]
+
+    class RateLimitError(Exception):  # type: ignore[no-redef]
+        """Placeholder so except clauses work without the SDK."""
 
 from .config import LLM_API_KEY, LLM_BASE_URL
 
@@ -51,7 +58,12 @@ def _with_rate_limit_retry(fn):
     raise last_error
 
 
-def client() -> OpenAI:
+def client():
+    if OpenAI is None:
+        raise RuntimeError(
+            "The openai package is not installed. Install project "
+            "dependencies (pip install -e .) to make LLM calls."
+        )
     if not LLM_API_KEY:
         raise RuntimeError(
             "No API key found. Set GEMINI_API_KEY in your environment "
@@ -89,6 +101,14 @@ def _strip_thoughts(text: str) -> str:
     return text
 
 
+def _extra_body_kwargs() -> dict:
+    """Gemini thinking config only for the Gemini endpoint; other
+    providers (OpenRouter etc.) may reject unknown extra_body keys."""
+    if "generativelanguage.googleapis.com" in (LLM_BASE_URL or ""):
+        return {"extra_body": _GEMINI_EXTRA_BODY}
+    return {}
+
+
 def chat(model: str, system: str, user: str, max_tokens: int = 800) -> str:
     """Plain text completion."""
     response = _with_rate_limit_retry(
@@ -99,10 +119,53 @@ def chat(model: str, system: str, user: str, max_tokens: int = 800) -> str:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            extra_body=_GEMINI_EXTRA_BODY,
+            **_extra_body_kwargs(),
         )
     )
     return _strip_thoughts(response.choices[0].message.content or "")
+
+
+def _parse_json_object(text: str | None) -> dict | None:
+    """Best-effort JSON object from model content: raw, fenced, or
+    embedded in prose. Returns None when nothing parseable is found."""
+    if not text:
+        return None
+    cleaned = _strip_thoughts(text).strip()
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+    cleaned = re.sub(r"\s*```$", "", cleaned).strip()
+    try:
+        parsed = json.loads(cleaned)
+        return parsed if isinstance(parsed, dict) else None
+    except (json.JSONDecodeError, ValueError):
+        pass
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start >= 0 and end > start:
+        try:
+            parsed = json.loads(cleaned[start : end + 1])
+            return parsed if isinstance(parsed, dict) else None
+        except (json.JSONDecodeError, ValueError):
+            return None
+    return None
+
+
+def _structured_from_response(response) -> dict | None:
+    """Tool-call arguments when present, else JSON parsed from content.
+    Some providers/models ignore forced tool_choice and reply with
+    plain content (tool_calls=None) — that must not crash the run."""
+    try:
+        message = response.choices[0].message
+    except (AttributeError, IndexError, TypeError):
+        return None
+    tool_calls = getattr(message, "tool_calls", None)
+    if tool_calls:
+        try:
+            parsed = json.loads(tool_calls[0].function.arguments)
+            if isinstance(parsed, dict):
+                return parsed
+        except (AttributeError, IndexError, TypeError,
+                json.JSONDecodeError, ValueError):
+            pass
+    return _parse_json_object(getattr(message, "content", None))
 
 
 def chat_structured(
@@ -112,6 +175,10 @@ def chat_structured(
 
     `tool` is an OpenAI-style function definition:
     {"name": ..., "description": ..., "parameters": {json schema}}
+
+    Falls back to parsing JSON from message content when the provider
+    returns no tool_calls, and retries once asking for bare JSON
+    matching the schema before giving up with a clear error.
     """
     response = _with_rate_limit_retry(
         lambda: client().chat.completions.create(
@@ -123,8 +190,37 @@ def chat_structured(
             ],
             tools=[{"type": "function", "function": tool}],
             tool_choice={"type": "function", "function": {"name": tool["name"]}},
-            extra_body=_GEMINI_EXTRA_BODY,
+            **_extra_body_kwargs(),
         )
     )
-    call = response.choices[0].message.tool_calls[0]
-    return json.loads(call.function.arguments)
+    parsed = _structured_from_response(response)
+    if parsed is not None:
+        return parsed
+
+    schema = json.dumps(tool.get("parameters", {}))
+    retry = _with_rate_limit_retry(
+        lambda: client().chat.completions.create(
+            model=model,
+            max_tokens=max_tokens,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+                {
+                    "role": "user",
+                    "content": (
+                        "Return ONLY a single JSON object matching this "
+                        f"JSON schema, no prose, no code fences:\n{schema}"
+                    ),
+                },
+            ],
+            **_extra_body_kwargs(),
+        )
+    )
+    parsed = _structured_from_response(retry)
+    if parsed is not None:
+        return parsed
+    raise RuntimeError(
+        f"Model {model!r} returned no tool call and no parseable JSON "
+        "object, even after a JSON-only retry. Check the model supports "
+        "tool calling or structured output on this provider."
+    )
