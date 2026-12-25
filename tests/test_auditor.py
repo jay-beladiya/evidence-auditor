@@ -82,12 +82,34 @@ def test_prompt_teaches_conflict_sensitivity():
     assert "even when one chunk is clearly newer" in prompt
     assert "A timeline is still a conflict" in prompt
     # Specificity differences remain non-conflicts.
-    assert "Only specificity differences are not conflicts" in prompt
+    assert "Specificity differences alone are not conflicts" in prompt
     # Few-shot examples: PTO versions and the supersedes pricing case.
     assert '"15 days"' in prompt and '"20 days"' in prompt
     assert "this replaces the FY2025 sheet" in prompt
-    # Tie-break toward flagging.
+    # Tie-break toward flagging same-fact disagreements.
     assert 'choose "contradictory"' in prompt
+
+
+def test_prompt_balances_multihop_combination():
+    prompt = auditor.AUDITOR_SYSTEM
+    # Conflict = same fact/attribute, same scope, incompatible values.
+    assert "SAME fact or attribute, for the same scope" in prompt
+    assert "Could both claims be true simultaneously?" in prompt
+    # Different facts that combine are sufficient by combination, not conflicts.
+    assert "Different facts or attributes that combine are multi-hop evidence" in prompt
+    assert "a rate and a headcount" in prompt
+    assert "a budget cap and an approval" in prompt
+    assert "general policy and a" in prompt and "narrower exception" in prompt
+    # Numeric difference alone is not a conflict; quantities/units/scopes matter.
+    assert "A numeric difference alone is not a conflict" in prompt
+    assert "same quantity, in the same unit and scope" in prompt
+    # Few-shot multi-hop non-conflict examples.
+    assert "$900 online course" in prompt
+    assert "$2,000 annual learning budget" in prompt
+    assert "rate x headcount" in prompt
+    # Supersession conflict rule is retained alongside the balance rules.
+    assert "Supersession/replacement wording" in prompt
+    assert 'does NOT make the verdict' in prompt
 
 
 def test_nli_mode_dispatch(monkeypatch):

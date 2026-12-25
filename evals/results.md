@@ -1,6 +1,6 @@
 # Eval Results
 
-## Latest: expanded 63-question set, live LLM run
+## Latest: expanded 63-question set, live LLM run 2 (after conflict tuning)
 
 **Run date:** 2026-12-25 · **Model:** meta/muse-ember-1.1 via OpenRouter
 (auditor + generator) · **Benchmark:** 63 labeled questions over the authored
@@ -8,38 +8,82 @@ conflict corpus (18 clean, 18 conflicting, 13 unanswerable, 14 multi-hop)
 
 | Metric | Result |
 |---|---|
-| Verdict accuracy (overall) | **53/63 (84%)** |
-| Contradiction detection precision / recall | **0.92 / 0.61** |
+| Verdict accuracy (overall) | **57/63 (90%)** |
+| Contradiction detection precision / recall | **0.82 / 1.00** |
 | Abstention on unanswerable | **12/13** |
 | Over-abstention on answerable | 1/50 |
 | Retrieval recall@k | **0.99** (full gold set 49/50; miss: multihop-06) |
-| Currency resolution accuracy | 11/18 |
+| Currency resolution accuracy | **18/18** |
 
 Per-category verdict accuracy:
 
 | Category | Correct |
 |---|---|
 | clean | 18/18 |
-| conflicting | 11/18 |
-| multi-hop | 12/14 |
+| conflicting | 18/18 |
+| multi-hop | 9/14 |
 | unanswerable | 12/13 |
 
-**Failure analysis — conflicting recall is the weak spot.** Retrieval is
-near-perfect (0.99) and abstention is strong, so the misses are auditor
-judgment, not retrieval: on 7 of 18 conflicting questions the auditor did not
-flag the disagreement (recall 0.61 at precision 0.92 — it rarely flags
-wrongly, it under-flags). The pattern matches the earlier conflict-07
-observation: when one source is newer or states it supersedes/replaces the
-other, the auditor treats the newer source as self-sufficient and returns
-"sufficient" instead of surfacing the pair for the resolver. Currency
-resolution (11/18) is bounded by the same misses — the resolver cannot rank
-a conflict the auditor never reported.
+### Tuning delta: run 1 vs run 2
 
-Fix applied after this run: the auditor prompt now states explicitly that
-supersession/replacement wording does not cancel a conflict, that different
-values/versions for the same fact conflict even when one is newer, and that
-ties break toward "contradictory", with PTO-version and superseding-pricing
-examples. The delta is unmeasured until the eval is rerun:
+Run 2 is the same 63 questions and model after the auditor prompt was tuned
+for conflict sensitivity (supersession/replacement wording does not cancel a
+conflict; different values/versions for the same fact conflict even when one
+is newer; ties break toward "contradictory").
+
+| Metric | Run 1 (before tuning) | Run 2 (after tuning) |
+|---|---|---|
+| Verdict accuracy (overall) | 53/63 (84%) | **57/63 (90%)** |
+| clean | 18/18 | 18/18 |
+| conflicting | 11/18 | **18/18** |
+| multi-hop | 12/14 | 9/14 |
+| unanswerable | 12/13 | 12/13 |
+| Contradiction precision / recall | 0.92 / 0.61 | 0.82 / **1.00** |
+| Abstention on unanswerable | 12/13 | 12/13 |
+| Over-abstention on answerable | 1/50 | 1/50 |
+| Retrieval recall@k | 0.99 (miss: multihop-06) | 0.99 (miss: multihop-06) |
+| Currency resolution | 11/18 | **18/18** |
+
+**Failure analysis — the tuning worked, and overshot.** Conflict recall went
+0.61 → 1.00: every conflicting question is now flagged, and currency
+resolution followed (11/18 → 18/18) because the resolver finally sees every
+conflict. The cost is visible in the other direction: precision fell
+0.92 → 0.82 and multi-hop dropped 12/14 → 9/14. The auditor now sometimes
+flags chunks that merely carry different numbers or rules as contradictory
+when they are actually different facts that compose (a budget cap plus an
+approval threshold, a rate times a headcount, a policy plus its exception).
+Retrieval (0.99, same single miss) and abstention (12/13, over-abstention
+1/50) were unchanged, so the movement is purely auditor judgment at the
+conflict/combination boundary.
+
+### Calibration (run 2 records)
+
+`python evals/calibrate.py` on the run-2 records (63/63 carry auditor
+confidence):
+
+| Confidence bin | n | Mean confidence | Actual accuracy |
+|---|---|---|---|
+| [0.0-0.2) | 0 | — | — |
+| [0.2-0.4) | 0 | — | — |
+| [0.4-0.6) | 0 | — | — |
+| [0.6-0.8) | 3 | 0.70 | 0.67 |
+| [0.8-1.0) | 60 | 0.97 | 0.92 |
+
+Expected calibration error: **0.0484**. Confidence is concentrated at the top
+of the range and slightly overconfident there (0.97 stated vs 0.92 actual),
+but overall calibration is good. Abstention-threshold sweep: recommended
+threshold 0.95 gives accuracy 0.93 at 0.89 coverage (at >=80% coverage);
+thresholds 0.75–0.85 give 0.92 accuracy at 0.95 coverage.
+
+Fix applied after this run: the auditor prompt now balances the conflict
+rules with an explicit conflict-vs-combination test — a conflict requires
+the same fact/attribute, same scope, incompatible values ("could both claims
+be true simultaneously?"); different facts that combine (rate x headcount,
+budget cap + approval threshold, policy + narrower exception) are
+"sufficient" by combination, and a numeric difference alone is not a
+conflict when the numbers measure different quantities, units, or scopes.
+The supersession conflict rule is unchanged. The delta is unmeasured until
+the eval is rerun:
 
 ```bash
 python evals/run_evals.py --fresh && python evals/calibrate.py
@@ -143,8 +187,7 @@ pre-filter / disagreement signal, not a verdict source. NLI confidences are
 fixed constants per verdict type, so its ECE measures those constants.
 
 The LLM auditor on the expanded set has since been run live — see the
-63-question results at the top of this file. Calibration on those records
-(`python evals/calibrate.py`) is still pending.
+63-question results and calibration at the top of this file.
 
 ## Update: expanded eval set (background)
 
