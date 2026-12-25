@@ -112,17 +112,22 @@ python evals/calibrate.py            # confidence calibration from the last run
 ```
 
 The labeled set has since grown to **63 questions** (18 clean, 18 conflicting,
-13 unanswerable, 14 multi-hop) with five added corpus documents. The LLM
-auditor numbers below are from the original 23-question run; the expanded
-set's retrieval/reranker/NLI numbers (no API key needed) are in
-[`evals/results.md`](evals/results.md) and reproduce with
-`pip install -e '.[onnx]' && python evals/local_eval.py`.
+13 unanswerable, 14 multi-hop) with five added corpus documents.
 
-Headline results (original 23 questions, gemini-3.1-flash-lite): **verdict accuracy 91%**,
-contradiction detection **precision 1.00 / recall 0.875**, abstention **5/5** on
-unanswerable with **1/18** over-abstention. The vanilla baseline never explicitly flagged
-a single conflict and silently suppressed the disagreement in **4 of 8** conflicting
-questions. Full breakdown and failure analysis: [`evals/results.md`](evals/results.md).
+Headline results (63 questions, meta/muse-ember-1.1 via OpenRouter, 2026-12-25):
+**verdict accuracy 53/63 (84%)** — clean 18/18, conflicting 11/18, multi-hop
+12/14, unanswerable 12/13; contradiction detection **precision 0.92 /
+recall 0.61**; abstention **12/13** on unanswerable with **1/50**
+over-abstention; retrieval recall@k **0.99**; currency resolution 11/18.
+The weak spot is conflicting recall: the auditor under-flags disagreements
+when one source is newer or claims to supersede the other. The prompt has
+since been tuned for conflict sensitivity (supersession wording does not
+cancel a conflict; the resolver handles currency) — delta unmeasured until
+the eval is rerun. Original 23-question run (gemini-3.1-flash-lite): verdict
+accuracy 91%, precision 1.00 / recall 0.875, abstention 5/5; the vanilla
+baseline never explicitly flagged a single conflict and silently suppressed
+the disagreement in 4 of 8 conflicting questions. Full breakdown and failure
+analysis: [`evals/results.md`](evals/results.md).
 
 ## Project structure
 
@@ -157,4 +162,6 @@ evidence-auditor/
 - [x] Cheap NLI auditor option behind AUDITOR_MODE=nli (live-run: 46% verdict accuracy — not a replacement for the LLM auditor, see evals/results.md)
 - [x] ONNX backend (embeddings/reranker/NLI without torch) + no-key local eval
 - [x] Retrieval recall@6 0.99 / MRR 0.95 on 63 questions; reranker 1.00 / 0.99
-- [ ] Live LLM eval run on the expanded 63-question set + calibration on its records (needs a provider key: `export GEMINI_API_KEY=... && python evals/run_evals.py && python evals/calibrate.py`)
+- [x] Live LLM eval run on the expanded 63-question set (meta/muse-ember-1.1 via OpenRouter: 53/63 verdict accuracy, contradiction precision 0.92 / recall 0.61 — see evals/results.md)
+- [x] Auditor prompt tuned for conflict sensitivity (supersession wording does not cancel a conflict)
+- [ ] Rerun eval to measure conflict-recall delta + calibration on its records (`python evals/run_evals.py --fresh && python evals/calibrate.py`)

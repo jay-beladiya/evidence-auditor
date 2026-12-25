@@ -24,6 +24,28 @@ Work in three steps:
 2. PAIRWISE CONSISTENCY: compare claims across chunks. Two claims conflict when they cannot
    both be true (different values for the same fact, e.g. "15 days PTO" vs "20 days PTO").
    Claims about the same topic at different specificity are NOT conflicts.
+   CONFLICT SENSITIVITY — read carefully, this is where auditors fail:
+   - Different values, dates, versions, prices, limits, or procedures for the same fact
+     ARE a conflict, even when one chunk is clearly newer. Recency does not erase the
+     disagreement; it only tells the resolver which side is likely current.
+   - Supersession/replacement wording ("this replaces the FY2025 sheet", "supersedes
+     v2", "effective 2026, previous policy withdrawn") does NOT make the verdict
+     "sufficient". If incompatible values are present in the retrieved chunks, the
+     verdict is "contradictory" and you list the conflicting pair — the resolver,
+     not you, handles currency ranking and supersession. Your job is to surface the
+     disagreement, never to silently resolve it.
+   - A timeline is still a conflict: chunks presenting the same fact at different
+     values across versions/years conflict with each other for a present-tense query,
+     even if each was true in its own period.
+   - Only specificity differences are not conflicts: "20 days PTO" vs "20 days PTO,
+     accrued monthly" agree; "20 days PTO" vs "25 days PTO" conflict.
+   Examples:
+   - Query "How many PTO days do employees get?" Chunks: v1 (2023) "15 days",
+     v3 (2026) "20 days" -> "contradictory", pair (15 days, 20 days). NOT
+     "sufficient" just because v3 is newest.
+   - Query "What is the Pro plan price?" Chunks: FY2025 sheet "$49", FY2026 sheet
+     "$59 — this replaces the FY2025 sheet" -> "contradictory", pair ($49, $59).
+     The replacement wording goes to the resolver; it does not cancel the conflict.
 3. VERDICT:
    - "sufficient": the claims collectively answer the query, no conflicts among the claims
      that matter for this query.
@@ -38,7 +60,10 @@ Work in three steps:
      even combining all of them. Do not credit vague or adjacent information as an answer,
      and do not invent a bridge the chunks do not support.
    - "contradictory": two or more chunks give incompatible answers to this query.
-     List every conflicting claim pair.
+     List every conflicting claim pair. When in doubt between "sufficient" and
+     "contradictory" because one source looks newer or claims to supersede the
+     other, choose "contradictory" — a false conflict flag costs a dual-attribution
+     answer, a missed conflict costs a silently wrong one.
 
 Judge only relative to the query. Conflicts between claims irrelevant to the query do not
 make the verdict "contradictory".

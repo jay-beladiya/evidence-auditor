@@ -1,10 +1,57 @@
 # Eval Results
 
+## Latest: expanded 63-question set, live LLM run
+
+**Run date:** 2026-12-25 · **Model:** meta/muse-ember-1.1 via OpenRouter
+(auditor + generator) · **Benchmark:** 63 labeled questions over the authored
+conflict corpus (18 clean, 18 conflicting, 13 unanswerable, 14 multi-hop)
+
+| Metric | Result |
+|---|---|
+| Verdict accuracy (overall) | **53/63 (84%)** |
+| Contradiction detection precision / recall | **0.92 / 0.61** |
+| Abstention on unanswerable | **12/13** |
+| Over-abstention on answerable | 1/50 |
+| Retrieval recall@k | **0.99** (full gold set 49/50; miss: multihop-06) |
+| Currency resolution accuracy | 11/18 |
+
+Per-category verdict accuracy:
+
+| Category | Correct |
+|---|---|
+| clean | 18/18 |
+| conflicting | 11/18 |
+| multi-hop | 12/14 |
+| unanswerable | 12/13 |
+
+**Failure analysis — conflicting recall is the weak spot.** Retrieval is
+near-perfect (0.99) and abstention is strong, so the misses are auditor
+judgment, not retrieval: on 7 of 18 conflicting questions the auditor did not
+flag the disagreement (recall 0.61 at precision 0.92 — it rarely flags
+wrongly, it under-flags). The pattern matches the earlier conflict-07
+observation: when one source is newer or states it supersedes/replaces the
+other, the auditor treats the newer source as self-sufficient and returns
+"sufficient" instead of surfacing the pair for the resolver. Currency
+resolution (11/18) is bounded by the same misses — the resolver cannot rank
+a conflict the auditor never reported.
+
+Fix applied after this run: the auditor prompt now states explicitly that
+supersession/replacement wording does not cancel a conflict, that different
+values/versions for the same fact conflict even when one is newer, and that
+ties break toward "contradictory", with PTO-version and superseding-pricing
+examples. The delta is unmeasured until the eval is rerun:
+
+```bash
+python evals/run_evals.py --fresh && python evals/calibrate.py
+```
+
+## Historical: original 23-question run
+
 **Run date:** 2026-07-26 · **Model:** gemini-3.1-flash-lite (auditor + generator) ·
 **Benchmark:** 23 labeled questions over the authored conflict corpus
 (6 clean, 8 conflicting, 5 unanswerable, 4 multi-hop)
 
-## Headline
+### Headline
 
 | Metric | Vanilla RAG | Evidence Auditor |
 |---|---|---|
@@ -95,12 +142,9 @@ content words with unanswerable questions. Its value is as a cheap
 pre-filter / disagreement signal, not a verdict source. NLI confidences are
 fixed constants per verdict type, so its ECE measures those constants.
 
-Still pending: the LLM auditor on the expanded set. One command with a key:
-
-```bash
-export GEMINI_API_KEY=<your key>   # free tier: aistudio.google.com
-python evals/run_evals.py && python evals/calibrate.py
-```
+The LLM auditor on the expanded set has since been run live — see the
+63-question results at the top of this file. Calibration on those records
+(`python evals/calibrate.py`) is still pending.
 
 ## Update: expanded eval set (background)
 
@@ -109,8 +153,6 @@ The labeled set has grown from 23 to 63 questions (18 clean, 18 conflicting,
 (learning/development guide, support policy 2025/2026, data retention v1/v2).
 The runner now also records auditor confidence and retrieval recall@k, and
 `evals/calibrate.py` reports reliability bins / ECE / abstention thresholds.
-The LLM numbers above remain the original 23-question run until the expanded
-set is run live with an API key.
 
 ## Reproduce
 

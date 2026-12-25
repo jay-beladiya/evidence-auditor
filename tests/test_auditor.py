@@ -72,6 +72,24 @@ def test_prompt_teaches_combination_path():
     assert "combination_justification" in props
 
 
+def test_prompt_teaches_conflict_sensitivity():
+    prompt = auditor.AUDITOR_SYSTEM
+    # Supersession wording must not cancel a conflict; resolver handles currency.
+    assert "Supersession/replacement wording" in prompt
+    assert 'does NOT make the verdict' in prompt
+    assert "the resolver" in prompt
+    # Different values/versions for the same fact conflict even if one is newer.
+    assert "even when one chunk is clearly newer" in prompt
+    assert "A timeline is still a conflict" in prompt
+    # Specificity differences remain non-conflicts.
+    assert "Only specificity differences are not conflicts" in prompt
+    # Few-shot examples: PTO versions and the supersedes pricing case.
+    assert '"15 days"' in prompt and '"20 days"' in prompt
+    assert "this replaces the FY2025 sheet" in prompt
+    # Tie-break toward flagging.
+    assert 'choose "contradictory"' in prompt
+
+
 def test_nli_mode_dispatch(monkeypatch):
     class FakeNLI:
         def classify(self, premise, hypothesis):
