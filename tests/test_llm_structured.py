@@ -82,7 +82,7 @@ def test_failure_raises_clear_error(fake_client):
 def test_extra_body_per_provider(monkeypatch):
     monkeypatch.setattr(llm, "LLM_BASE_URL", "https://openrouter.ai/api/v1")
     assert llm._extra_body_kwargs() == {
-        "extra_body": {"reasoning": {"enabled": False}}
+        "extra_body": {"reasoning": {"effort": "low", "exclude": True}}
     }
     monkeypatch.setattr(
         llm, "LLM_BASE_URL",
@@ -102,7 +102,7 @@ def test_extra_body_per_provider(monkeypatch):
     assert llm._extra_body_kwargs() == {}
 
 
-def test_openrouter_reasoning_disabled_in_calls(fake_client, monkeypatch):
+def test_openrouter_reasoning_low_effort_in_calls(fake_client, monkeypatch):
     monkeypatch.setattr(llm, "LLM_BASE_URL", "https://openrouter.ai/api/v1")
     fake = fake_client([
         _response(content="hi"),
@@ -111,5 +111,5 @@ def test_openrouter_reasoning_disabled_in_calls(fake_client, monkeypatch):
     assert llm.chat("m", "s", "u") == "hi"
     assert llm.chat_structured("m", "s", "u", TOOL) == {"label": "sufficient"}
     for call in fake.calls:
-        assert call["extra_body"] == {"reasoning": {"enabled": False}}
+        assert call["extra_body"] == {"reasoning": {"effort": "low", "exclude": True}}
     assert fake.calls[1]["max_tokens"] == 4000
