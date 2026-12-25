@@ -55,9 +55,22 @@ Validators paper names as missing.
 
 ## Quickstart
 
-Uses Google Gemini's free tier through its OpenAI-compatible endpoint — get a free key at
-[aistudio.google.com](https://aistudio.google.com). Any OpenAI-compatible provider (Groq,
-OpenAI, Ollama) works by changing two lines in `src/config.py`; see `src/llm.py`.
+Defaults to Google Gemini's free tier through its OpenAI-compatible endpoint — get a free
+key at [aistudio.google.com](https://aistudio.google.com). Any OpenAI-compatible provider
+(OpenRouter, Groq, OpenAI, Ollama) works via environment variables, no code changes:
+`LLM_API_KEY` (fallbacks: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`), `LLM_BASE_URL`,
+`AUDITOR_MODEL`, `GENERATOR_MODEL`. Keep keys local only — set them in your shell or a
+gitignored `.env` file, never commit them.
+
+OpenRouter example:
+
+```bash
+export OPENROUTER_API_KEY=your-key-here   # local only, never commit
+export LLM_BASE_URL=https://openrouter.ai/api/v1
+export AUDITOR_MODEL=deepseek/deepseek-v4.1-flash-1214
+export GENERATOR_MODEL=deepseek/deepseek-v4.1-flash-1214
+python evals/run_evals.py && python evals/calibrate.py
+```
 
 ```bash
 pip install -e .
@@ -90,13 +103,22 @@ which makes `evals/questions.jsonl` a labeled benchmark for free.
 | Abstention accuracy | Abstain on unanswerable — *without* over-abstaining on answerable |
 | Currency resolution accuracy | When sources conflict, is the current one identified? |
 | Baseline blend rate | How often vanilla RAG silently blends or picks the stale version |
+| Retrieval recall@k | Did the gold sources get retrieved at all (retrieval vs auditor failure)? |
 
 ```bash
 python evals/run_evals.py            # full system
 python evals/run_evals.py --baseline # vanilla RAG comparison
+python evals/calibrate.py            # confidence calibration from the last run
 ```
 
-Headline results (23 questions, gemini-3.1-flash-lite): **verdict accuracy 91%**,
+The labeled set has since grown to **63 questions** (18 clean, 18 conflicting,
+13 unanswerable, 14 multi-hop) with five added corpus documents. The LLM
+auditor numbers below are from the original 23-question run; the expanded
+set's retrieval/reranker/NLI numbers (no API key needed) are in
+[`evals/results.md`](evals/results.md) and reproduce with
+`pip install -e '.[onnx]' && python evals/local_eval.py`.
+
+Headline results (original 23 questions, gemini-3.1-flash-lite): **verdict accuracy 91%**,
 contradiction detection **precision 1.00 / recall 0.875**, abstention **5/5** on
 unanswerable with **1/18** over-abstention. The vanilla baseline never explicitly flagged
 a single conflict and silently suppressed the disagreement in **4 of 8** conflicting
@@ -113,10 +135,12 @@ evidence-auditor/
 │   ├── resolver.py    # conflict ranking + explanation (never silently picks a winner)
 │   ├── generate.py    # verdict-gated answer generation
 │   ├── schemas.py     # pydantic contracts: AuditVerdict, ConflictPair, Resolution
+│   ├── calibration.py # reliability bins, ECE, abstention-threshold sweep
+│   ├── nli.py         # optional cheap DeBERTa entailment auditor (AUDITOR_MODE=nli)
 │   └── demo.py        # CLI entry point (python -m src.demo)
 ├── corpus/            # synthetic conflicting-docs corpus (authored ground truth)
 ├── evals/             # labeled benchmark + eval runner
-└── tests/             # no-API-key tests: ingest, resolver heuristic
+└── tests/             # no-API-key tests: ingest, resolver, auditor, retrieval, NLI, calibration, evals
 ```
 
 ## Status
@@ -125,6 +149,12 @@ evidence-auditor/
 - [x] Auditor: claim extraction → pairwise consistency → verdict (LLM structured output)
 - [x] Resolver: metadata-grounded currency ranking
 - [x] Eval results vs. baseline ([`evals/results.md`](evals/results.md))
-- [ ] Supersession detection in resolver ("this supersedes..." should hard-win)
-- [ ] Confidence calibration against eval labels
-- [ ] Stretch: cheap NLI model (DeBERTa entailment) for pairwise contradiction checks
+- [x] Supersession detection in resolver ("this supersedes..." hard-wins)
+- [x] Multi-hop combination verdict path (answerable-by-combination, with justification)
+- [x] Eval set expanded to 63 questions + retrieval recall@k metric
+- [x] Confidence calibration tooling (reliability bins, ECE, threshold sweep)
+- [x] Chunk overlap; embedding cache as .npz (no pickle); optional reranker hook
+- [x] Cheap NLI auditor option behind AUDITOR_MODE=nli (live-run: 46% verdict accuracy — not a replacement for the LLM auditor, see evals/results.md)
+- [x] ONNX backend (embeddings/reranker/NLI without torch) + no-key local eval
+- [x] Retrieval recall@6 0.99 / MRR 0.95 on 63 questions; reranker 1.00 / 0.99
+- [ ] Live LLM eval run on the expanded 63-question set + calibration on its records (needs a provider key: `export GEMINI_API_KEY=... && python evals/run_evals.py && python evals/calibrate.py`)

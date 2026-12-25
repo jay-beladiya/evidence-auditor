@@ -68,6 +68,50 @@ output with claim pairs, a ranked resolution, and a forced dual-attribution answ
   slightly too aggressive for multi-hop inference; a candidate fix is a fourth verdict
   path for "answerable by combination" with explicit chunk-pair justification.
 
+## Update: expanded 63-question set — local (no-key) results
+
+Run 2026-12-25 via `python evals/local_eval.py` (ONNX backend, quantized
+models, CPU): all-MiniLM-L6-v2 embeddings, ms-marco-MiniLM-L-6-v2 reranker,
+DeBERTa-v3-base NLI. Raw records: `evals/results_local.json`.
+
+| Metric | Result |
+|---|---|
+| Retrieval recall@6 (hybrid, 50 scored questions) | **0.99** (full gold set 49/50) |
+| Retrieval MRR (hybrid) | 0.947 |
+| Retrieval recall@6 + MRR (with reranker) | **1.00 / 0.99** (50/50) |
+| NLI auditor verdict accuracy (63 questions) | 29/63 (46%) |
+| NLI contradiction precision / recall | 0.375 / 0.833 |
+| NLI abstention on unanswerable | 2/13 |
+| NLI latency | median 2.0 s/question (CPU, pairwise checks) |
+| Calibration ECE over NLI records | 0.252 |
+
+The one hybrid-retrieval miss (multihop-06, recall 0.5) is fixed by the
+reranker. The NLI auditor is **not** a viable LLM replacement as built:
+sentence-level claim extraction plus pairwise entailment flags far too many
+false contradictions (precision 0.375 even after requiring both directions
+to agree at threshold 0.85; the original one-direction max() scored 24/63,
+precision 0.33) and almost never abstains, because adjacent sentences share
+content words with unanswerable questions. Its value is as a cheap
+pre-filter / disagreement signal, not a verdict source. NLI confidences are
+fixed constants per verdict type, so its ECE measures those constants.
+
+Still pending: the LLM auditor on the expanded set. One command with a key:
+
+```bash
+export GEMINI_API_KEY=<your key>   # free tier: aistudio.google.com
+python evals/run_evals.py && python evals/calibrate.py
+```
+
+## Update: expanded eval set (background)
+
+The labeled set has grown from 23 to 63 questions (18 clean, 18 conflicting,
+13 unanswerable, 14 multi-hop) and the corpus gained five documents
+(learning/development guide, support policy 2025/2026, data retention v1/v2).
+The runner now also records auditor confidence and retrieval recall@k, and
+`evals/calibrate.py` reports reliability bins / ECE / abstention thresholds.
+The LLM numbers above remain the original 23-question run until the expanded
+set is run live with an API key.
+
 ## Reproduce
 
 ```bash

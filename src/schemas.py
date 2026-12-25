@@ -90,6 +90,14 @@ class AuditVerdict(BaseModel):
     conflicts: list[ConflictPair] = Field(
         default_factory=list, description="Populated only when label == contradictory"
     )
+    combination_chunk_ids: list[str] = Field(
+        default_factory=list,
+        description="Multi-hop: chunks that jointly answer the query; none answers alone",
+    )
+    combination_justification: str = Field(
+        default="",
+        description="Multi-hop: how the combination chunks compose into an answer",
+    )
 
 
 # ---------------------------------------------------------------------------

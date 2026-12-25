@@ -7,6 +7,10 @@ Metrics:
 - abstention accuracy (abstain on unanswerable, don't over-abstain on answerable)
 - currency resolution accuracy (conflicting questions: did the resolver pick
   the gold current source?)
+- retrieval recall@k / hit rate: did the gold relevant_sources appear in the
+  retrieved set at all (separates retrieval failures from auditor failures)?
+- auditor confidence is recorded per question for calibration analysis
+  (evals/calibrate.py)
 - baseline blend rate (--baseline): on conflicting questions, how often the
   vanilla answer contains the stale value without flagging the conflict
   (currently requires manual review — results are dumped for inspection)
@@ -27,11 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from src.auditor import audit
-from src.generate import generate_baseline, generate_gated
-from src.resolver import resolve
-from src.retrieve import HybridRetriever
-from src.schemas import VerdictLabel
+from src.schemas import VerdictLabel  # heavy imports deferred to run functions
 
 QUESTIONS_PATH = Path(__file__).parent / "questions.jsonl"
 
@@ -60,7 +60,24 @@ def _load_done(path: Path) -> list[dict]:
     ]
 
 
+def retrieval_recall_at_k(relevant_sources: list[str], retrieved_sources: list[str]) -> float | None:
+    """Share of gold relevant sources present in the retrieved set.
+
+    None when the question has no gold sources (unanswerable), so those
+    questions do not dilute the retrieval metric.
+    """
+    if not relevant_sources:
+        return None
+    found = set(relevant_sources) & set(retrieved_sources)
+    return len(found) / len(set(relevant_sources))
+
+
 def run_audited(questions: list[dict], results_path: Path) -> list[dict]:
+    from src.auditor import audit
+    from src.generate import generate_gated
+    from src.resolver import resolve
+    from src.retrieve import HybridRetriever
+
     retriever = HybridRetriever()
     records = []
     for q in questions:
@@ -73,16 +90,36 @@ def run_audited(questions: list[dict], results_path: Path) -> list[dict]:
         )
         answer = generate_gated(q["question"], retrieved, verdict, resolutions)
 
-        # Currency resolution: did any resolution pick a chunk from the gold source?
+        # Retrieval recall@k (gold sources present in retrieved set)
+    recall_records = [r for r in records if r.get("retrieval_recall_at_k") is not None]
+    if recall_records:
+        mean_recall = sum(r["retrieval_recall_at_k"] for r in recall_records) / len(recall_records)
+        full_hits = sum(1 for r in recall_records if r["retrieval_recall_at_k"] == 1.0)
+        print("\n== Retrieval recall@k ==")
+        print(f"mean recall: {mean_recall:.2f} over {len(recall_records)} questions "
+              f"(full gold set retrieved: {full_hits}/{len(recall_records)})")
+        misses = [r["id"] for r in recall_records if r["retrieval_recall_at_k"] < 1.0]
+        if misses:
+            print(f"  partial/missed retrieval: {', '.join(misses)}")
+
+    # Currency resolution: did any resolution pick a chunk from the gold source?
         resolved_sources = {
             res.likely_current_chunk_id.split("::")[0] for res in resolutions
         }
+        retrieved_sources = [r.chunk.metadata.source_id for r in retrieved]
         record = {
             "id": q["id"],
             "category": q["category"],
             "expected_verdict": q["expected_verdict"],
             "predicted_verdict": verdict.label.value,
             "verdict_correct": verdict.label.value == q["expected_verdict"],
+            "confidence": verdict.confidence,
+            "relevant_sources": q.get("relevant_sources", []),
+            "retrieved_sources": retrieved_sources,
+            "retrieved_chunk_ids": [r.chunk.chunk_id for r in retrieved],
+            "retrieval_recall_at_k": retrieval_recall_at_k(
+                q.get("relevant_sources", []), retrieved_sources
+            ),
             "abstained": answer.abstained,
             "gold_current_source": q.get("gold_current_source"),
             "resolved_sources": sorted(resolved_sources),
@@ -100,6 +137,9 @@ def run_audited(questions: list[dict], results_path: Path) -> list[dict]:
 
 
 def run_baseline(questions: list[dict], results_path: Path) -> list[dict]:
+    from src.generate import generate_baseline
+    from src.retrieve import HybridRetriever
+
     retriever = HybridRetriever()
     records = []
     for q in questions:
