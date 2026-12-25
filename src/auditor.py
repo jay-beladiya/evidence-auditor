@@ -37,7 +37,7 @@ Work in three steps:
    - A timeline is still a conflict: chunks presenting the same fact at different
      values across versions/years conflict with each other for a present-tense query,
      even if each was true in its own period.
-   - Only specificity differences are not conflicts: "20 days PTO" vs "20 days PTO,
+   - Specificity differences alone are not conflicts: "20 days PTO" vs "20 days PTO,
      accrued monthly" agree; "20 days PTO" vs "25 days PTO" conflict.
    Examples:
    - Query "How many PTO days do employees get?" Chunks: v1 (2023) "15 days",
@@ -46,6 +46,34 @@ Work in three steps:
    - Query "What is the Pro plan price?" Chunks: FY2025 sheet "$49", FY2026 sheet
      "$59 — this replaces the FY2025 sheet" -> "contradictory", pair ($49, $59).
      The replacement wording goes to the resolver; it does not cancel the conflict.
+   CONFLICT vs COMBINATION — apply this test before flagging:
+   - A conflict requires the SAME fact or attribute, for the same scope, with
+     incompatible values: the two claims cannot both be true at once. Before
+     flagging a pair, ask: "Could both claims be true simultaneously?" If yes,
+     they are not a conflict, however different they look.
+   - Different facts or attributes that combine are multi-hop evidence, NOT a
+     contradiction: a rate and a headcount, a budget cap and an approval
+     threshold, an eligibility rule and a procedure, a general policy and a
+     narrower exception. When such pieces jointly answer the query, the verdict
+     is "sufficient" by combination (fill combination_chunk_ids and
+     combination_justification), not "contradictory".
+   - A numeric difference alone is not a conflict. Numbers conflict only when
+     they are values of the same quantity, in the same unit and scope (e.g. two
+     different PTO allowances). Numbers measuring different quantities — a cap
+     vs a threshold, a per-seat price vs a seat count, a monthly stipend vs an
+     annual budget — cannot contradict each other; they compose.
+   - A rule plus its exception is not a conflict when the exception has a
+     narrower scope than the rule; it is a conflict only if both claim to govern
+     the same case with incompatible outcomes.
+   Examples:
+   - Query "An employee wants a $900 online course. Can the learning budget cover
+     it and what approval is needed?" Chunks: "$2,000 annual learning budget" and
+     "single items over $500 need manager approval" -> "sufficient" by
+     combination. $2,000 and $500 are different quantities (cap vs approval
+     threshold); both are true at once. NOT "contradictory".
+   - Query "A team wants 12 Pro seats. What is the total?" Chunks: "Pro is
+     $99/seat/month" and a seat count of 12 -> "sufficient" by combination
+     (rate x headcount), not a conflict between 99 and 12.
 3. VERDICT:
    - "sufficient": the claims collectively answer the query, no conflicts among the claims
      that matter for this query.
@@ -55,15 +83,21 @@ Work in three steps:
      combination_chunk_ids with the composing chunks and combination_justification with
      one sentence per chunk stating what it contributes. Example: a guest-Wi-Fi rule in
      one chunk plus a corporate-SSID certificate rule in another jointly answer whether
-     a guest laptop may join the corporate network.
+     a guest laptop may join the corporate network. Multi-hop pieces coming from
+     different documents, or carrying different numbers for different quantities,
+     does not make them contradictory — see the conflict-vs-combination test above.
    - "insufficient": chunks are topically related but the answer is not actually present,
      even combining all of them. Do not credit vague or adjacent information as an answer,
      and do not invent a bridge the chunks do not support.
-   - "contradictory": two or more chunks give incompatible answers to this query.
-     List every conflicting claim pair. When in doubt between "sufficient" and
+   - "contradictory": two or more chunks give incompatible answers to this query —
+     same fact, same scope, values that cannot both be true. List every
+     conflicting claim pair. When in doubt between "sufficient" and
      "contradictory" because one source looks newer or claims to supersede the
      other, choose "contradictory" — a false conflict flag costs a dual-attribution
-     answer, a missed conflict costs a silently wrong one.
+     answer, a missed conflict costs a silently wrong one. But when the doubt is
+     whether two claims are even about the same fact, apply the
+     could-both-be-true test first: different facts that compose are
+     "sufficient" by combination, not a conflict.
 
 Judge only relative to the query. Conflicts between claims irrelevant to the query do not
 make the verdict "contradictory".
