@@ -55,9 +55,22 @@ Validators paper names as missing.
 
 ## Quickstart
 
-Uses Google Gemini's free tier through its OpenAI-compatible endpoint — get a free key at
-[aistudio.google.com](https://aistudio.google.com). Any OpenAI-compatible provider (Groq,
-OpenAI, Ollama) works by changing two lines in `src/config.py`; see `src/llm.py`.
+Defaults to Google Gemini's free tier through its OpenAI-compatible endpoint — get a free
+key at [aistudio.google.com](https://aistudio.google.com). Any OpenAI-compatible provider
+(OpenRouter, Groq, OpenAI, Ollama) works via environment variables, no code changes:
+`LLM_API_KEY` (fallbacks: `GEMINI_API_KEY`, `OPENROUTER_API_KEY`), `LLM_BASE_URL`,
+`AUDITOR_MODEL`, `GENERATOR_MODEL`. Keep keys local only — set them in your shell or a
+gitignored `.env` file, never commit them.
+
+OpenRouter example:
+
+```bash
+export OPENROUTER_API_KEY=your-key-here   # local only, never commit
+export LLM_BASE_URL=https://openrouter.ai/api/v1
+export AUDITOR_MODEL=deepseek/deepseek-v4.1-flash-1214
+export GENERATOR_MODEL=deepseek/deepseek-v4.1-flash-1214
+python evals/run_evals.py && python evals/calibrate.py
+```
 
 ```bash
 pip install -e .
