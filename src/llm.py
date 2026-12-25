@@ -86,9 +86,10 @@ _GEMINI_EXTRA_BODY = {
 
 # OpenRouter: reasoning models (Ember, DeepSeek) can spend the whole
 # max_tokens budget on reasoning_tokens and return empty content with
-# finish_reason="length". Disable reasoning so tokens go to the answer.
-# If a model rejects enabled=False, the fallback is {"effort": "low"}.
-_OPENROUTER_EXTRA_BODY = {"reasoning": {"enabled": False}}
+# finish_reason="length". Reasoning cannot be disabled on some
+# endpoints (400: mandatory), so cap it at low effort and exclude it
+# from the response; the raised max_tokens leaves room for the answer.
+_OPENROUTER_EXTRA_BODY = {"reasoning": {"effort": "low", "exclude": True}}
 
 
 def _strip_thoughts(text: str) -> str:
@@ -106,7 +107,7 @@ def _strip_thoughts(text: str) -> str:
 
 def _extra_body_kwargs() -> dict:
     """Provider-specific extra_body: Gemini thinking config for the
-    Gemini endpoint, reasoning disabled for OpenRouter, nothing for
+    Gemini endpoint, low-effort reasoning for OpenRouter, nothing for
     other providers (they may reject unknown extra_body keys)."""
     base = LLM_BASE_URL or ""
     if "generativelanguage.googleapis.com" in base:
