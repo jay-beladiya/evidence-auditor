@@ -89,20 +89,6 @@ def run_audited(questions: list[dict], results_path: Path) -> list[dict]:
             else []
         )
         answer = generate_gated(q["question"], retrieved, verdict, resolutions)
-
-        # Retrieval recall@k (gold sources present in retrieved set)
-    recall_records = [r for r in records if r.get("retrieval_recall_at_k") is not None]
-    if recall_records:
-        mean_recall = sum(r["retrieval_recall_at_k"] for r in recall_records) / len(recall_records)
-        full_hits = sum(1 for r in recall_records if r["retrieval_recall_at_k"] == 1.0)
-        print("\n== Retrieval recall@k ==")
-        print(f"mean recall: {mean_recall:.2f} over {len(recall_records)} questions "
-              f"(full gold set retrieved: {full_hits}/{len(recall_records)})")
-        misses = [r["id"] for r in recall_records if r["retrieval_recall_at_k"] < 1.0]
-        if misses:
-            print(f"  partial/missed retrieval: {', '.join(misses)}")
-
-    # Currency resolution: did any resolution pick a chunk from the gold source?
         resolved_sources = {
             res.likely_current_chunk_id.split("::")[0] for res in resolutions
         }
@@ -158,6 +144,9 @@ def run_baseline(questions: list[dict], results_path: Path) -> list[dict]:
 
 
 def summarize(records: list[dict]) -> None:
+    if not records:
+        print("\nNo records to summarize.")
+        return
     if "predicted_verdict" not in records[0]:
         print(
             "\nBaseline run complete. Answers dumped to results_raw.jsonl — review "
@@ -202,6 +191,18 @@ def summarize(records: list[dict]) -> None:
     print("\n== Abstention ==")
     print(f"abstained on unanswerable: {correct_abstain}/{len(unans)}")
     print(f"over-abstained on answerable: {over_abstain}/{len(answerable)}")
+
+    # Retrieval recall@k
+    recall_records = [r for r in records if r.get("retrieval_recall_at_k") is not None]
+    if recall_records:
+        mean_recall = sum(r["retrieval_recall_at_k"] for r in recall_records) / len(recall_records)
+        full_hits = sum(1 for r in recall_records if r["retrieval_recall_at_k"] == 1.0)
+        print("\n== Retrieval recall@k ==")
+        print(f"mean recall: {mean_recall:.2f} over {len(recall_records)} questions "
+              f"(full gold set retrieved: {full_hits}/{len(recall_records)})")
+        misses = [r["id"] for r in recall_records if r["retrieval_recall_at_k"] < 1.0]
+        if misses:
+            print(f"  partial/missed retrieval: {', '.join(misses)}")
 
     # Currency resolution
     currency = [r for r in records if r["currency_correct"] is not None]
