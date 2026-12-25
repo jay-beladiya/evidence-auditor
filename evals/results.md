@@ -68,6 +68,16 @@ output with claim pairs, a ranked resolution, and a forced dual-attribution answ
   slightly too aggressive for multi-hop inference; a candidate fix is a fourth verdict
   path for "answerable by combination" with explicit chunk-pair justification.
 
+## Update: expanded eval set (not yet live-run)
+
+The labeled set has grown from 23 to 63 questions (18 clean, 18 conflicting,
+13 unanswerable, 14 multi-hop) and the corpus gained five documents
+(learning/development guide, support policy 2025/2026, data retention v1/v2).
+The runner now also records auditor confidence and retrieval recall@k, and
+`evals/calibrate.py` reports reliability bins / ECE / abstention thresholds.
+The numbers above remain the original 23-question run until the expanded set
+is run live with an API key; no expanded-set results are claimed here.
+
 ## Reproduce
 
 ```bash

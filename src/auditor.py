@@ -1,20 +1,17 @@
 """The evidence auditor — the star of the project.
 
 Takes the query + retrieved chunks and produces an AuditVerdict BEFORE any
-answer is generated. v0 is a single LLM call with forced function calling:
-claim extraction -> pairwise consistency -> verdict.
+answer is generated. Default is a single LLM call with forced function
+calling: claim extraction -> pairwise consistency -> verdict.
 
-TODO(v1): calibrate confidence against evals/questions.jsonl (the labels are
-          ground truth — plot reliability diagrams).
-TODO(v2): replace the pairwise consistency step with a cheap NLI model
-          (e.g. DeBERTa entailment) so the auditor doesn't cost a full LLM
-          call per query. Keep the LLM path as fallback for long chunks.
+Set AUDITOR_MODE=nli for the cheap DeBERTa entailment path (src/nli.py);
+the LLM path remains the fallback. Confidence calibration against the
+labeled eval set lives in src/calibration.py / evals/calibrate.py.
 """
 
 from __future__ import annotations
 
-from .config import AUDITOR_MODEL
-from .llm import chat_structured
+from .config import AUDITOR_MODE, AUDITOR_MODEL
 from .schemas import AuditVerdict, RetrievedChunk
 
 AUDITOR_SYSTEM = """\
@@ -30,8 +27,16 @@ Work in three steps:
 3. VERDICT:
    - "sufficient": the claims collectively answer the query, no conflicts among the claims
      that matter for this query.
-   - "insufficient": chunks are topically related but the answer is not actually present.
-     Do not credit vague or adjacent information as an answer.
+   - "sufficient" BY COMBINATION (multi-hop): no single chunk answers the query, but two
+     or more chunks jointly do — each contributes a necessary piece and the pieces compose
+     without a speculative leap. This is still "sufficient", NOT "insufficient": fill
+     combination_chunk_ids with the composing chunks and combination_justification with
+     one sentence per chunk stating what it contributes. Example: a guest-Wi-Fi rule in
+     one chunk plus a corporate-SSID certificate rule in another jointly answer whether
+     a guest laptop may join the corporate network.
+   - "insufficient": chunks are topically related but the answer is not actually present,
+     even combining all of them. Do not credit vague or adjacent information as an answer,
+     and do not invent a bridge the chunks do not support.
    - "contradictory": two or more chunks give incompatible answers to this query.
      List every conflicting claim pair.
 
@@ -61,6 +66,8 @@ VERDICT_TOOL = {
             "confidence": {"type": "number", "minimum": 0, "maximum": 1},
             "reasoning": {"type": "string"},
             "supporting_chunk_ids": {"type": "array", "items": {"type": "string"}},
+            "combination_chunk_ids": {"type": "array", "items": {"type": "string"}},
+            "combination_justification": {"type": "string"},
             "conflicts": {
                 "type": "array",
                 "items": {
@@ -79,8 +86,23 @@ VERDICT_TOOL = {
 }
 
 
-def audit(query: str, retrieved: list[RetrievedChunk]) -> AuditVerdict:
-    """Run the evidence audit. Returns a typed verdict that gates generation."""
+def audit(
+    query: str,
+    retrieved: list[RetrievedChunk],
+    mode: str | None = None,
+    nli_client=None,
+) -> AuditVerdict:
+    """Run the evidence audit. Returns a typed verdict that gates generation.
+
+    mode="llm" (default) uses the structured LLM call; mode="nli" uses the
+    cheap entailment auditor in src/nli.py (inject nli_client in tests).
+    """
+    if (mode or AUDITOR_MODE) == "nli":
+        from .nli import audit_with_nli
+
+        return _sanitize_chunk_ids(audit_with_nli(query, retrieved, client=nli_client))
+    from .llm import chat_structured
+
     context = "\n\n---\n\n".join(
         f"[{r.chunk.chunk_id}] (date: {r.chunk.metadata.doc_date}, "
         f"version: {r.chunk.metadata.version or 'n/a'})\n{r.chunk.text}"
@@ -105,6 +127,7 @@ def _sanitize_chunk_ids(verdict: AuditVerdict) -> AuditVerdict:
         return chunk_id.strip().strip("[]")
 
     verdict.supporting_chunk_ids = [clean(c) for c in verdict.supporting_chunk_ids]
+    verdict.combination_chunk_ids = [clean(c) for c in verdict.combination_chunk_ids]
     for pair in verdict.conflicts:
         pair.claim_a.chunk_id = clean(pair.claim_a.chunk_id)
         pair.claim_b.chunk_id = clean(pair.claim_b.chunk_id)

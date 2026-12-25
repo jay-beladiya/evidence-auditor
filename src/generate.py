@@ -9,7 +9,6 @@ The gated path treats the AuditVerdict as a contract:
 from __future__ import annotations
 
 from .config import GENERATOR_MODEL
-from .llm import chat
 from .schemas import (
     AuditedAnswer,
     AuditVerdict,
@@ -41,6 +40,8 @@ BASELINE_SYSTEM = (
 
 
 def generate_baseline(query: str, retrieved: list[RetrievedChunk]) -> str:
+    from .llm import chat
+
     return chat(
         model=GENERATOR_MODEL,
         system=BASELINE_SYSTEM,
@@ -87,6 +88,8 @@ def generate_gated(
     resolutions: list[Resolution],
 ) -> AuditedAnswer:
     """Produce the final answer, with the verdict as a hard gate."""
+    from .llm import chat
+
 
     if verdict.label == VerdictLabel.INSUFFICIENT:
         closest = ", ".join(

@@ -55,3 +55,15 @@ TOP_K_DENSE = 8
 TOP_K_BM25 = 8
 TOP_K_FINAL = 6
 RRF_K = 60  # reciprocal rank fusion constant
+
+# Optional cross-encoder reranker (disabled by default; downloads a model)
+RERANKER_ENABLED = os.environ.get("RERANKER_ENABLED", "").lower() in ("1", "true", "yes")
+RERANKER_MODEL = os.environ.get(
+    "RERANKER_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2"
+)
+RERANK_CANDIDATES = 20
+
+# Auditor mode: "llm" (default) or "nli" (cheap DeBERTa entailment, see src/nli.py)
+AUDITOR_MODE = os.environ.get("AUDITOR_MODE", "llm").lower()
+NLI_MODEL = os.environ.get("NLI_MODEL", "cross-encoder/nli-deberta-v3-base")
+NLI_CONTRADICTION_THRESHOLD = float(os.environ.get("NLI_CONTRADICTION_THRESHOLD", "0.7"))

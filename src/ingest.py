@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from .config import CHUNK_MAX_CHARS, CORPUS_DIR
+from .config import CHUNK_MAX_CHARS, CHUNK_OVERLAP_CHARS, CORPUS_DIR
 from .schemas import Chunk, ChunkMetadata
 
 
@@ -47,16 +47,42 @@ def _split_sections(body: str) -> list[tuple[str | None, str]]:
     return [(h, t) for h, t in sections if t]
 
 
-def _split_oversized(text: str) -> list[str]:
-    """Split a section on paragraph boundaries if it exceeds CHUNK_MAX_CHARS."""
+def _overlap_tail(text: str, overlap: int = CHUNK_OVERLAP_CHARS) -> str:
+    """Last ~overlap chars of text, trimmed to a sentence/word boundary.
+
+    Prepended to the next chunk so a fact split across a chunk boundary
+    still appears whole in at least one chunk.
+    """
+    if overlap <= 0 or len(text) <= overlap:
+        return ""
+    tail = text[-overlap:]
+    # Prefer starting at a sentence boundary, else a word boundary.
+    for sep in (". ", "\n", " "):
+        idx = tail.find(sep)
+        if 0 <= idx < len(tail) - 20:
+            return tail[idx + len(sep):].strip()
+    return tail.strip()
+
+
+def _split_oversized(text: str, overlap: int = CHUNK_OVERLAP_CHARS) -> list[str]:
+    """Split a section on paragraph boundaries if it exceeds CHUNK_MAX_CHARS.
+
+    Consecutive pieces share an overlap tail (CHUNK_OVERLAP_CHARS) so
+    boundary-spanning facts remain retrievable.
+    """
     if len(text) <= CHUNK_MAX_CHARS:
         return [text]
     parts: list[str] = []
     buf = ""
     for para in text.split("\n\n"):
+        # A single paragraph longer than the cap: hard-split with overlap.
+        while len(para) > CHUNK_MAX_CHARS:
+            head, para = para[:CHUNK_MAX_CHARS], para[CHUNK_MAX_CHARS - overlap:]
+            parts.append(head.strip())
         if buf and len(buf) + len(para) + 2 > CHUNK_MAX_CHARS:
             parts.append(buf.strip())
-            buf = para
+            tail = _overlap_tail(buf, overlap)
+            buf = f"{tail}\n\n{para}" if tail else para
         else:
             buf = f"{buf}\n\n{para}" if buf else para
     if buf.strip():
