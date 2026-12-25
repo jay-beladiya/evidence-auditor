@@ -79,11 +79,37 @@ def test_failure_raises_clear_error(fake_client):
         llm.chat_structured("m", "s", "u", TOOL)
 
 
-def test_gemini_extra_body_only_for_gemini(monkeypatch):
+def test_extra_body_per_provider(monkeypatch):
     monkeypatch.setattr(llm, "LLM_BASE_URL", "https://openrouter.ai/api/v1")
-    assert llm._extra_body_kwargs() == {}
+    assert llm._extra_body_kwargs() == {
+        "extra_body": {"reasoning": {"enabled": False}}
+    }
     monkeypatch.setattr(
         llm, "LLM_BASE_URL",
         "https://generativelanguage.googleapis.com/v1beta/openai/",
     )
-    assert "extra_body" in llm._extra_body_kwargs()
+    assert llm._extra_body_kwargs() == {
+        "extra_body": {
+            "google": {
+                "thinking_config": {
+                    "thinking_level": "low",
+                    "include_thoughts": False,
+                }
+            }
+        }
+    }
+    monkeypatch.setattr(llm, "LLM_BASE_URL", "https://api.openai.com/v1")
+    assert llm._extra_body_kwargs() == {}
+
+
+def test_openrouter_reasoning_disabled_in_calls(fake_client, monkeypatch):
+    monkeypatch.setattr(llm, "LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    fake = fake_client([
+        _response(content="hi"),
+        _response(tool_args='{"label": "sufficient"}'),
+    ])
+    assert llm.chat("m", "s", "u") == "hi"
+    assert llm.chat_structured("m", "s", "u", TOOL) == {"label": "sufficient"}
+    for call in fake.calls:
+        assert call["extra_body"] == {"reasoning": {"enabled": False}}
+    assert fake.calls[1]["max_tokens"] == 4000
