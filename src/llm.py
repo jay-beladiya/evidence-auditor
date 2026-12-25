@@ -17,7 +17,14 @@ import json
 import re
 import time
 
-from openai import OpenAI, RateLimitError
+try:
+    from openai import OpenAI, RateLimitError
+except ImportError:  # lightweight installs (e.g. CI) may omit openai;
+    # importing this module must still work for parsing/tests.
+    OpenAI = None  # type: ignore[assignment,misc]
+
+    class RateLimitError(Exception):  # type: ignore[no-redef]
+        """Placeholder so except clauses work without the SDK."""
 
 from .config import LLM_API_KEY, LLM_BASE_URL
 
@@ -51,7 +58,12 @@ def _with_rate_limit_retry(fn):
     raise last_error
 
 
-def client() -> OpenAI:
+def client():
+    if OpenAI is None:
+        raise RuntimeError(
+            "The openai package is not installed. Install project "
+            "dependencies (pip install -e .) to make LLM calls."
+        )
     if not LLM_API_KEY:
         raise RuntimeError(
             "No API key found. Set GEMINI_API_KEY in your environment "
