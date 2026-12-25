@@ -115,26 +115,28 @@ The labeled set has since grown to **63 questions** (18 clean, 18 conflicting,
 13 unanswerable, 14 multi-hop) with five added corpus documents.
 
 Headline results (63 questions, meta/muse-ember-1.1 via OpenRouter, 2026-12-25,
-run 3 after conflict-sensitivity tuning and a conflict-vs-combination
-balance prompt): **verdict accuracy 57/63 (90%)** —
-clean 18/18, conflicting 18/18, multi-hop 9/14, unanswerable 12/13;
-contradiction detection **precision 0.82 / recall 1.00**; abstention **12/13**
-on unanswerable with **1/50** over-abstention; retrieval recall@k **0.99**;
-currency resolution **18/18**; confidence calibration ECE **0.069**.
-Before tuning the same run scored 53/63 with conflicting 11/18 and recall
-0.61 — the tuning fixed conflict recall and currency completely, at the cost
-of precision (0.92 → 0.82) and multi-hop (12/14 → 9/14) under the labels
-then in force. Per-question analysis of run 3 showed four of the five
-multi-hop misses were label errors: scenario questions labeled "sufficient"
-whose retrieval surfaces superseded and current versions of the same fact,
-which this design scores "contradictory" (as in the conflicting category).
-Those four labels are corrected (runs 1–3 stay reported as measured, no
-retroactive rescoring), and the prompt now treats "Custom"/contact-sales
-pricing as insufficient evidence for a numeric price question — both
-changes await a rerun to measure. Original 23-question run (gemini-3.1-flash-lite): verdict accuracy
-91%, precision 1.00 / recall 0.875, abstention 5/5; the vanilla baseline
-never explicitly flagged a single conflict and silently suppressed the
-disagreement in 4 of 8 conflicting questions. Full breakdown, run-over-run
+run 4 under corrected labels with the Custom-pricing prompt rule): **verdict
+accuracy 62/63 (98%)** — clean 18/18, conflicting 18/18, multi-hop 13/14,
+unanswerable 13/13; contradiction detection **precision 1.00 / recall 1.00**;
+abstention **13/13** on unanswerable with **1/50** over-abstention; retrieval
+recall@k **0.99**; currency resolution **22/22**; confidence calibration ECE
+**0.029**. The only miss is multihop-06, a known retrieval miss (the
+office-guide chunk is not retrieved; the optional reranker already measured
+fixing it locally). How it got there: run 1 scored 53/63 with conflicting
+11/18 and recall 0.61; conflict-sensitivity prompt tuning (run 2) fixed
+conflict recall and currency completely (57/63, precision 0.82); per-question
+analysis showed four of the remaining multi-hop misses were label errors —
+scenario questions labeled "sufficient" whose retrieval surfaces superseded
+and current versions of the same fact, which this design scores
+"contradictory" (as in the conflicting category). Those labels were corrected
+(runs 1–3 stay reported as measured, no retroactive rescoring, so run 4 is
+not directly comparable on multi-hop/precision/currency denominators), and
+the prompt now treats "Custom"/contact-sales pricing as insufficient
+evidence for a numeric price question. Original 23-question run
+(gemini-3.1-flash-lite): verdict accuracy 91%, precision 1.00 / recall 0.875,
+abstention 5/5; the vanilla baseline never explicitly flagged a single
+conflict and silently suppressed the disagreement in 4 of 8 conflicting
+questions. Full breakdown, run-over-run
 comparison, calibration, and failure analysis:
 [`evals/results.md`](evals/results.md).
 
@@ -171,10 +173,10 @@ evidence-auditor/
 - [x] Cheap NLI auditor option behind AUDITOR_MODE=nli (live-run: 46% verdict accuracy — not a replacement for the LLM auditor, see evals/results.md)
 - [x] ONNX backend (embeddings/reranker/NLI without torch) + no-key local eval
 - [x] Retrieval recall@6 0.99 / MRR 0.95 on 63 questions; reranker 1.00 / 0.99
-- [x] Live LLM eval runs on the expanded 63-question set (meta/muse-ember-1.1 via OpenRouter: run 1 53/63, precision 0.92 / recall 0.61; run 2 after conflict tuning 57/63, precision 0.82 / recall 1.00, currency 18/18; run 3 after multi-hop balance identical verdicts 57/63, ECE 0.069 — see evals/results.md)
+- [x] Live LLM eval runs on the expanded 63-question set (meta/muse-ember-1.1 via OpenRouter: run 1 53/63, precision 0.92 / recall 0.61; run 2 after conflict tuning 57/63, precision 0.82 / recall 1.00, currency 18/18; run 3 after multi-hop balance identical verdicts 57/63, ECE 0.069; run 4 under corrected labels + Custom-pricing rule 62/63, precision/recall 1.00/1.00, currency 22/22, ECE 0.029 — see evals/results.md)
 - [x] Auditor prompt tuned for conflict sensitivity (supersession wording does not cancel a conflict)
-- [x] Confidence calibration measured on live records (run 2 ECE 0.048, run 3 ECE 0.069; recommended abstention threshold 0.95 at 0.89 coverage)
+- [x] Confidence calibration measured on live records (run 2 ECE 0.048, run 3 ECE 0.069, run 4 ECE 0.029; recommended abstention threshold 0.95 at 0.87 coverage)
 - [x] Auditor prompt balanced for multi-hop combination (same-fact conflict test vs different facts that compose)
 - [x] Multi-hop label correction (multihop-08/09/11/13 expected contradictory with gold current sources; runs 1–3 not rescored)
 - [x] Auditor prompt: "Custom"/contact-sales pricing is insufficient for numeric price questions
-- [ ] Rerun eval under corrected labels + Custom-pricing rule (`python evals/run_evals.py --fresh && python evals/calibrate.py`)
+- [x] Rerun eval under corrected labels + Custom-pricing rule (run 4: 62/63, only miss is the multihop-06 retrieval miss)

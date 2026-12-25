@@ -1,6 +1,83 @@
 # Eval Results
 
-## Latest: expanded 63-question set, live LLM run 3 (after multi-hop balance)
+## Latest: expanded 63-question set, live LLM run 4 (corrected labels + Custom-pricing rule)
+
+**Run date:** 2026-12-25 · **Model:** meta/muse-ember-1.1 via OpenRouter
+(auditor + generator) · **Benchmark:** 63 labeled questions over the authored
+conflict corpus (18 clean, 18 conflicting, 13 unanswerable, 14 multi-hop),
+scored under the corrected labels (see label correction below)
+
+| Metric | Result |
+|---|---|
+| Verdict accuracy (overall) | **62/63 (98%)** |
+| Contradiction detection precision / recall | **1.00 / 1.00** |
+| Abstention on unanswerable | **13/13** |
+| Over-abstention on answerable | 1/50 |
+| Retrieval recall@k | **0.99** (full gold set 49/50; miss: multihop-06) |
+| Currency resolution accuracy | **22/22** |
+
+Per-category verdict accuracy: clean 18/18, conflicting 18/18,
+multi-hop 13/14, unanswerable 13/13.
+
+The only miss is multihop-06, the known retrieval miss: the office-guide
+chunk is not in the retrieved set, so the auditor abstains on a question
+whose evidence never arrived. That is a retrieval failure, not an auditor
+judgment failure — the optional cross-encoder reranker already measured
+fixing it locally (retrieval recall@6 1.00 with reranker, see local results
+below). Every other question, including all 22 contradiction-expected
+questions and all 13 unanswerable questions, is judged correctly.
+
+### Calibration (run 4 records)
+
+`python evals/calibrate.py` on the run-4 records (63/63 carry auditor
+confidence):
+
+| Confidence bin | n | Mean confidence | Actual accuracy |
+|---|---|---|---|
+| [0.0-0.2) | 0 | — | — |
+| [0.2-0.4) | 0 | — | — |
+| [0.4-0.6) | 0 | — | — |
+| [0.6-0.8) | 2 | 0.71 | 1.00 |
+| [0.8-1.0) | 61 | 0.96 | 0.98 |
+
+Expected calibration error: **0.0293** (run 3: 0.0694). Confidence is still
+concentrated at the top of the range, but stated confidence now tracks
+actual accuracy closely there (0.96 stated vs 0.98 actual). Abstention-
+threshold sweep: recommended threshold 0.95 gives accuracy 1.00 at 0.87
+coverage (at >=80% coverage).
+
+### Runs 1–4 at a glance
+
+Runs 1–3 were scored under the pre-correction labels; run 4 under the
+corrected labels plus the Custom-pricing prompt rule. Run 4 is therefore
+not directly comparable to runs 1–3 on multi-hop accuracy, contradiction
+precision, currency resolution (scored over 22 gold-current questions in
+run 4, 18 before), or retrieval recall (gold source sets for the four
+relabeled questions grew) — see the label correction below. Runs 1–3
+remain reported exactly as measured; no retroactive rescoring.
+
+| Metric | Run 1 | Run 2 | Run 3 | Run 4 |
+|---|---|---|---|---|
+| Verdict accuracy (overall) | 53/63 (84%) | 57/63 (90%) | 57/63 (90%) | **62/63 (98%)** |
+| clean | 18/18 | 18/18 | 18/18 | 18/18 |
+| conflicting | 11/18 | 18/18 | 18/18 | 18/18 |
+| multi-hop | 12/14 | 9/14 | 9/14 | 13/14 |
+| unanswerable | 12/13 | 12/13 | 12/13 | 13/13 |
+| Contradiction precision / recall | 0.92 / 0.61 | 0.82 / 1.00 | 0.82 / 1.00 | **1.00 / 1.00** |
+| Abstention on unanswerable | 12/13 | 12/13 | 12/13 | 13/13 |
+| Over-abstention on answerable | 1/50 | 1/50 | 1/50 | 1/50 |
+| Retrieval recall@k | 0.99 | 0.99 | 0.99 | 0.99 |
+| Currency resolution | 11/18 | 18/18 | 18/18 | 22/22 |
+| Calibration ECE | — | 0.0484 | 0.0694 | 0.0293 |
+
+What changed between runs: run 2 tuned the auditor prompt for conflict
+sensitivity; run 3 added the conflict-vs-combination balance (no verdict
+change); run 4 corrected four inconsistent multi-hop labels and added the
+"Custom pricing is not a numeric answer" prompt rule, which fixed the
+unans-12 miss. The remaining miss (multihop-06) is retrieval, unchanged
+across all four runs.
+
+## Expanded 63-question set, live LLM run 3 (after multi-hop balance)
 
 **Run date:** 2026-12-25 · **Model:** meta/muse-ember-1.1 via OpenRouter
 (auditor + generator) · **Benchmark:** 63 labeled questions over the authored
@@ -56,7 +133,8 @@ Fix applied after this run: the auditor prompt now states that vague
 non-answers ("Custom", "contact sales", "quote-based", "varies") are not a
 numeric price/limit/date — a starting/per-seat price question whose only
 evidence is "Custom" pricing is "insufficient" (the unans-12 failure mode).
-Delta unmeasured until the eval is rerun:
+Run 4 (top of this file) measured the combined effect of the label
+correction and this rule: 62/63, unans-12 fixed.
 
 ```bash
 python evals/run_evals.py --fresh && python evals/calibrate.py
