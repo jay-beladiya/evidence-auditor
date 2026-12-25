@@ -75,17 +75,20 @@ def client():
 # Gemini-specific: keep thinking cheap and OUT of the response content.
 # (Gemini 3.x can't fully disable thinking; "low" minimizes it and
 # include_thoughts=False stops thought summaries leaking into answers.)
-# Harmless no-op for providers that ignore unknown extra_body keys.
 _GEMINI_EXTRA_BODY = {
-    "extra_body": {
-        "google": {
-            "thinking_config": {
-                "thinking_level": "low",
-                "include_thoughts": False,
-            }
+    "google": {
+        "thinking_config": {
+            "thinking_level": "low",
+            "include_thoughts": False,
         }
     }
 }
+
+# OpenRouter: reasoning models (Ember, DeepSeek) can spend the whole
+# max_tokens budget on reasoning_tokens and return empty content with
+# finish_reason="length". Disable reasoning so tokens go to the answer.
+# If a model rejects enabled=False, the fallback is {"effort": "low"}.
+_OPENROUTER_EXTRA_BODY = {"reasoning": {"enabled": False}}
 
 
 def _strip_thoughts(text: str) -> str:
@@ -102,10 +105,14 @@ def _strip_thoughts(text: str) -> str:
 
 
 def _extra_body_kwargs() -> dict:
-    """Gemini thinking config only for the Gemini endpoint; other
-    providers (OpenRouter etc.) may reject unknown extra_body keys."""
-    if "generativelanguage.googleapis.com" in (LLM_BASE_URL or ""):
+    """Provider-specific extra_body: Gemini thinking config for the
+    Gemini endpoint, reasoning disabled for OpenRouter, nothing for
+    other providers (they may reject unknown extra_body keys)."""
+    base = LLM_BASE_URL or ""
+    if "generativelanguage.googleapis.com" in base:
         return {"extra_body": _GEMINI_EXTRA_BODY}
+    if "openrouter.ai" in base:
+        return {"extra_body": _OPENROUTER_EXTRA_BODY}
     return {}
 
 
@@ -169,7 +176,7 @@ def _structured_from_response(response) -> dict | None:
 
 
 def chat_structured(
-    model: str, system: str, user: str, tool: dict, max_tokens: int = 1500
+    model: str, system: str, user: str, tool: dict, max_tokens: int = 4000
 ) -> dict:
     """Forced function call; returns the parsed arguments dict.
 
