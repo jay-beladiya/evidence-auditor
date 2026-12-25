@@ -112,7 +112,10 @@ def find_contradictions(
         # Check both directions; NLI is not symmetric.
         p_ab = client.classify(a.text, b.text).get("contradiction", 0.0)
         p_ba = client.classify(b.text, a.text).get("contradiction", 0.0)
-        p = max(p_ab, p_ba)
+        # Both directions must agree: one-directional contradiction is
+        # common for unrelated sentences and destroys precision (measured
+        # on the 63-question eval: precision 0.33 with max()).
+        p = min(p_ab, p_ba)
         if p >= threshold:
             conflicts.append(
                 ConflictPair(

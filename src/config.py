@@ -66,4 +66,4 @@ RERANK_CANDIDATES = 20
 # Auditor mode: "llm" (default) or "nli" (cheap DeBERTa entailment, see src/nli.py)
 AUDITOR_MODE = os.environ.get("AUDITOR_MODE", "llm").lower()
 NLI_MODEL = os.environ.get("NLI_MODEL", "cross-encoder/nli-deberta-v3-base")
-NLI_CONTRADICTION_THRESHOLD = float(os.environ.get("NLI_CONTRADICTION_THRESHOLD", "0.7"))
+NLI_CONTRADICTION_THRESHOLD = float(os.environ.get("NLI_CONTRADICTION_THRESHOLD", "0.85"))

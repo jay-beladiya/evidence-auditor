@@ -99,8 +99,11 @@ python evals/calibrate.py            # confidence calibration from the last run
 ```
 
 The labeled set has since grown to **63 questions** (18 clean, 18 conflicting,
-13 unanswerable, 14 multi-hop) with five added corpus documents; the expanded set
-has not been live-run yet, so the numbers below are from the original run.
+13 unanswerable, 14 multi-hop) with five added corpus documents. The LLM
+auditor numbers below are from the original 23-question run; the expanded
+set's retrieval/reranker/NLI numbers (no API key needed) are in
+[`evals/results.md`](evals/results.md) and reproduce with
+`pip install -e '.[onnx]' && python evals/local_eval.py`.
 
 Headline results (original 23 questions, gemini-3.1-flash-lite): **verdict accuracy 91%**,
 contradiction detection **precision 1.00 / recall 0.875**, abstention **5/5** on
@@ -138,6 +141,7 @@ evidence-auditor/
 - [x] Eval set expanded to 63 questions + retrieval recall@k metric
 - [x] Confidence calibration tooling (reliability bins, ECE, threshold sweep)
 - [x] Chunk overlap; embedding cache as .npz (no pickle); optional reranker hook
-- [x] Cheap NLI auditor option behind AUDITOR_MODE=nli (mock-tested; live run pending)
-- [ ] Live eval run on the expanded 63-question set + calibration on real records
-- [ ] Live NLI vs LLM auditor cost/quality comparison
+- [x] Cheap NLI auditor option behind AUDITOR_MODE=nli (live-run: 46% verdict accuracy — not a replacement for the LLM auditor, see evals/results.md)
+- [x] ONNX backend (embeddings/reranker/NLI without torch) + no-key local eval
+- [x] Retrieval recall@6 0.99 / MRR 0.95 on 63 questions; reranker 1.00 / 0.99
+- [ ] Live LLM eval run on the expanded 63-question set + calibration on its records (needs a provider key: `export GEMINI_API_KEY=... && python evals/run_evals.py && python evals/calibrate.py`)

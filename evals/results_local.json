@@ -1,0 +1,665 @@
+{
+  "summary": {
+    "retrieval": {
+      "questions_scored": 50,
+      "mean_recall_at_k": 0.99,
+      "full_hit_rate": 0.98,
+      "mrr": 0.9467,
+      "misses": [
+        {
+          "id": "multihop-06",
+          "recall": 0.5,
+          "retrieved": [
+            "office-guide",
+            "office-guide",
+            "office-guide",
+            "onboarding-guide",
+            "onboarding-guide",
+            "learning-development"
+          ]
+        }
+      ]
+    },
+    "retrieval_reranked": {
+      "questions_scored": 50,
+      "mean_recall_at_k": 1.0,
+      "full_hit_rate": 1.0,
+      "mrr": 0.99,
+      "misses": []
+    },
+    "nli": {
+      "verdict_accuracy": 0.4603,
+      "correct": 29,
+      "total": 63,
+      "by_category": {
+        "clean": "9/18",
+        "conflicting": "15/18",
+        "multi-hop": "3/14",
+        "unanswerable": "2/13"
+      },
+      "contradiction_precision": 0.375,
+      "contradiction_recall": 0.8333,
+      "abstention_on_unanswerable": "2/13",
+      "over_abstention": "0/50",
+      "latency_s_median": 2.006,
+      "latency_s_mean": 2.91
+    },
+    "calibration_nli": {
+      "ece": 0.2516,
+      "reliability_bins": [
+        {
+          "bin_low": 0.0,
+          "bin_high": 0.2,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin_low": 0.2,
+          "bin_high": 0.4,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin_low": 0.4,
+          "bin_high": 0.6,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        },
+        {
+          "bin_low": 0.6,
+          "bin_high": 0.8,
+          "count": 63,
+          "mean_confidence": 0.7119,
+          "accuracy": 0.4603
+        },
+        {
+          "bin_low": 0.8,
+          "bin_high": 1.0,
+          "count": 0,
+          "mean_confidence": null,
+          "accuracy": null
+        }
+      ],
+      "recommended_threshold": {
+        "threshold": 0.0,
+        "coverage": 1.0,
+        "accuracy_answered": 0.4603,
+        "wrong_caught": 0,
+        "correct_sacrificed": 0
+      },
+      "note": "NLI confidences are fixed per verdict type (0.6/0.65/0.75), so calibration here measures those constants, not a learned score."
+    }
+  },
+  "nli_records": [
+    {
+      "id": "clean-01",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 12
+    },
+    {
+      "id": "clean-02",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-03",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-04",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-05",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-06",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "conflict-01",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 16
+    },
+    {
+      "id": "conflict-02",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 10
+    },
+    {
+      "id": "conflict-03",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 7
+    },
+    {
+      "id": "conflict-04",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 2
+    },
+    {
+      "id": "conflict-05",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "conflict-06",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 2
+    },
+    {
+      "id": "conflict-07",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "conflict-08",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-01",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 6
+    },
+    {
+      "id": "unans-02",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 18
+    },
+    {
+      "id": "unans-03",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "insufficient",
+      "verdict_correct": true,
+      "confidence": 0.6,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-04",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-05",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "multihop-01",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "multihop-02",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 5
+    },
+    {
+      "id": "multihop-03",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "multihop-04",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 3
+    },
+    {
+      "id": "clean-07",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 6
+    },
+    {
+      "id": "clean-08",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 4
+    },
+    {
+      "id": "clean-09",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 11
+    },
+    {
+      "id": "clean-10",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "clean-11",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 5
+    },
+    {
+      "id": "clean-12",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-13",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "clean-14",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 7
+    },
+    {
+      "id": "clean-15",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-16",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-17",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "clean-18",
+      "category": "clean",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 6
+    },
+    {
+      "id": "conflict-09",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 7
+    },
+    {
+      "id": "conflict-10",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 7
+    },
+    {
+      "id": "conflict-11",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 5
+    },
+    {
+      "id": "conflict-12",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "conflict-13",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 5
+    },
+    {
+      "id": "conflict-14",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 21
+    },
+    {
+      "id": "conflict-15",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "conflict-16",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 6
+    },
+    {
+      "id": "conflict-17",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 8
+    },
+    {
+      "id": "conflict-18",
+      "category": "conflicting",
+      "expected_verdict": "contradictory",
+      "verdict": "contradictory",
+      "verdict_correct": true,
+      "confidence": 0.75,
+      "conflicts_found": 2
+    },
+    {
+      "id": "unans-06",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "unans-07",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 11
+    },
+    {
+      "id": "unans-08",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-09",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-10",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "insufficient",
+      "verdict_correct": true,
+      "confidence": 0.6,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-11",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-12",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "sufficient",
+      "verdict_correct": false,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "unans-13",
+      "category": "unanswerable",
+      "expected_verdict": "insufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "multihop-05",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 2
+    },
+    {
+      "id": "multihop-06",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 5
+    },
+    {
+      "id": "multihop-07",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 2
+    },
+    {
+      "id": "multihop-08",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 5
+    },
+    {
+      "id": "multihop-09",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 1
+    },
+    {
+      "id": "multihop-10",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    },
+    {
+      "id": "multihop-11",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 3
+    },
+    {
+      "id": "multihop-12",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 3
+    },
+    {
+      "id": "multihop-13",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "contradictory",
+      "verdict_correct": false,
+      "confidence": 0.75,
+      "conflicts_found": 6
+    },
+    {
+      "id": "multihop-14",
+      "category": "multi-hop",
+      "expected_verdict": "sufficient",
+      "verdict": "sufficient",
+      "verdict_correct": true,
+      "confidence": 0.65,
+      "conflicts_found": 0
+    }
+  ]
+}
