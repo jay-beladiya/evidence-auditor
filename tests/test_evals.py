@@ -40,6 +40,12 @@ def test_eval_verdict_labels_consistent():
         if q["category"] == "unanswerable":
             assert q["expected_verdict"] == "insufficient"
             assert q["relevant_sources"] == []
+        if q["expected_verdict"] == "contradictory":
+            # Currency resolution is scored against a gold current source,
+            # including multi-hop scenarios whose retrieval surfaces old and
+            # current versions of the same fact (multihop-08/09/11/13).
+            assert q["gold_current_source"]
+            assert len(q["relevant_sources"]) >= 2
 
 
 def test_retrieval_recall_at_k():
