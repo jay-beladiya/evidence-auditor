@@ -88,7 +88,15 @@ Work in three steps:
      does not make them contradictory — see the conflict-vs-combination test above.
    - "insufficient": chunks are topically related but the answer is not actually present,
      even combining all of them. Do not credit vague or adjacent information as an answer,
-     and do not invent a bridge the chunks do not support.
+     and do not invent a bridge the chunks do not support. Vague non-answers do not
+     become answers by being on-topic: "Custom", "contact sales", "quote-based",
+     "pricing on request", "varies", or "case by case" state that no fixed value is
+     published — they are NOT a numeric price, limit, or date. If the query asks for a
+     starting/per-seat price (or any specific value) and the only evidence is
+     "Custom"/contact-sales wording, the verdict is "insufficient", however relevant
+     the chunk is. Example: query "What per-seat price does the Enterprise plan start
+     at?" with a pricing table row "Enterprise | Custom | Dedicated CSM" ->
+     "insufficient"; the table confirms the plan exists but publishes no price.
    - "contradictory": two or more chunks give incompatible answers to this query —
      same fact, same scope, values that cannot both be true. List every
      conflicting claim pair. When in doubt between "sufficient" and

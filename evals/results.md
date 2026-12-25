@@ -1,6 +1,86 @@
 # Eval Results
 
-## Latest: expanded 63-question set, live LLM run 2 (after conflict tuning)
+## Latest: expanded 63-question set, live LLM run 3 (after multi-hop balance)
+
+**Run date:** 2026-12-25 · **Model:** meta/muse-ember-1.1 via OpenRouter
+(auditor + generator) · **Benchmark:** 63 labeled questions over the authored
+conflict corpus (18 clean, 18 conflicting, 13 unanswerable, 14 multi-hop),
+scored under the labels as they stood for runs 1–3 (see label correction
+below)
+
+| Metric | Result |
+|---|---|
+| Verdict accuracy (overall) | **57/63 (90%)** |
+| Contradiction detection precision / recall | **0.82 / 1.00** |
+| Abstention on unanswerable | **12/13** |
+| Over-abstention on answerable | 1/50 |
+| Retrieval recall@k | **0.99** (full gold set 49/50; miss: multihop-06) |
+| Currency resolution accuracy | **18/18** |
+
+Per-category verdict accuracy: clean 18/18, conflicting 18/18,
+multi-hop 9/14, unanswerable 12/13 — identical verdicts to run 2. The
+conflict-vs-combination balance prompt did not move any verdict on this set.
+
+The six misses, from the raw records:
+
+| Question | Expected → predicted | Confidence | Diagnosis |
+|---|---|---|---|---|
+| unans-12 | insufficient → sufficient | 0.90 | Enterprise pricing is "Custom" — no starting price is published, but the auditor credited the pricing row as an answer |
+| multihop-06 | sufficient → insufficient | 0.90 | Known retrieval miss (office-guide chunk not retrieved) |
+| multihop-08 | sufficient → contradictory | 0.98 | Label error, see below |
+| multihop-09 | sufficient → contradictory | 0.95 | Label error, see below |
+| multihop-11 | sufficient → contradictory | 0.92 | Label error, see below |
+| multihop-13 | sufficient → contradictory | 0.95 | Label error, see below |
+
+### Label correction after run 3 (multihop-08/09/11/13)
+
+Four multi-hop scenario questions were labeled "sufficient" because their
+gold answers apply the current policy — but retrieval also surfaces the
+superseded version of the same fact (retention v1 vs v2, support policy
+2025 vs 2026, HR policy v1/v2 vs v3, pricing FY2025 vs FY2026), and under
+this project's design incompatible old/current values in the retrieved set
+are a "contradictory" verdict with resolver-ranked dual attribution —
+exactly how the conflicting category is labeled. The auditor's
+"contradictory" verdicts on these four were correct behavior scored against
+inconsistent labels. Their `expected_verdict` is now "contradictory", with
+the old sources added to `relevant_sources` and `gold_current_source` set
+(data-retention-v2, support-policy-2026, hr-policy-v3, pricing-2026).
+
+Runs 1–3 above and below remain reported exactly as measured under the old
+labels — no retroactive rescoring. The next run is not directly comparable
+on multi-hop accuracy, contradiction precision, currency resolution (now
+scored over 22 gold-current questions, not 18), or retrieval recall (gold
+source sets for the four questions grew).
+
+Fix applied after this run: the auditor prompt now states that vague
+non-answers ("Custom", "contact sales", "quote-based", "varies") are not a
+numeric price/limit/date — a starting/per-seat price question whose only
+evidence is "Custom" pricing is "insufficient" (the unans-12 failure mode).
+Delta unmeasured until the eval is rerun:
+
+```bash
+python evals/run_evals.py --fresh && python evals/calibrate.py
+```
+
+### Calibration (run 3 records)
+
+`python evals/calibrate.py` on the run-3 records (63/63 carry auditor
+confidence):
+
+| Confidence bin | n | Mean confidence | Actual accuracy |
+|---|---|---|---|---|
+| [0.0-0.2) | 0 | — | — |
+| [0.2-0.4) | 0 | — | — |
+| [0.4-0.6) | 0 | — | — |
+| [0.6-0.8) | 2 | 0.71 | 1.00 |
+| [0.8-1.0) | 61 | 0.96 | 0.90 |
+
+Expected calibration error: **0.0694** (run 2: 0.0484). Confidence remains
+concentrated at the top of the range and slightly overconfident there
+(0.96 stated vs 0.90 actual). Abstention-threshold sweep: recommended
+threshold 0.95 gives accuracy 0.95 at 0.89 coverage (at >=80% coverage).
+
+## Expanded 63-question set, live LLM run 2 (after conflict tuning)
 
 **Run date:** 2026-12-25 · **Model:** meta/muse-ember-1.1 via OpenRouter
 (auditor + generator) · **Benchmark:** 63 labeled questions over the authored
@@ -24,25 +104,28 @@ Per-category verdict accuracy:
 | multi-hop | 9/14 |
 | unanswerable | 12/13 |
 
-### Tuning delta: run 1 vs run 2
+### Tuning delta: runs 1–3
 
 Run 2 is the same 63 questions and model after the auditor prompt was tuned
 for conflict sensitivity (supersession/replacement wording does not cancel a
 conflict; different values/versions for the same fact conflict even when one
-is newer; ties break toward "contradictory").
+is newer; ties break toward "contradictory"). Run 3 adds the
+conflict-vs-combination balance prompt; verdicts were identical to run 2.
+All three runs are scored under the pre-correction labels (see label
+correction above).
 
-| Metric | Run 1 (before tuning) | Run 2 (after tuning) |
-|---|---|---|
-| Verdict accuracy (overall) | 53/63 (84%) | **57/63 (90%)** |
-| clean | 18/18 | 18/18 |
-| conflicting | 11/18 | **18/18** |
-| multi-hop | 12/14 | 9/14 |
-| unanswerable | 12/13 | 12/13 |
-| Contradiction precision / recall | 0.92 / 0.61 | 0.82 / **1.00** |
-| Abstention on unanswerable | 12/13 | 12/13 |
-| Over-abstention on answerable | 1/50 | 1/50 |
-| Retrieval recall@k | 0.99 (miss: multihop-06) | 0.99 (miss: multihop-06) |
-| Currency resolution | 11/18 | **18/18** |
+| Metric | Run 1 (before tuning) | Run 2 (conflict tuning) | Run 3 (multi-hop balance) |
+|---|---|---|---|
+| Verdict accuracy (overall) | 53/63 (84%) | **57/63 (90%)** | **57/63 (90%)** |
+| clean | 18/18 | 18/18 | 18/18 |
+| conflicting | 11/18 | **18/18** | **18/18** |
+| multi-hop | 12/14 | 9/14 | 9/14 |
+| unanswerable | 12/13 | 12/13 | 12/13 |
+| Contradiction precision / recall | 0.92 / 0.61 | 0.82 / **1.00** | 0.82 / **1.00** |
+| Abstention on unanswerable | 12/13 | 12/13 | 12/13 |
+| Over-abstention on answerable | 1/50 | 1/50 | 1/50 |
+| Retrieval recall@k | 0.99 (miss: multihop-06) | 0.99 (miss: multihop-06) | 0.99 (miss: multihop-06) |
+| Currency resolution | 11/18 | **18/18** | **18/18** |
 
 **Failure analysis — the tuning worked, and overshot.** Conflict recall went
 0.61 → 1.00: every conflicting question is now flagged, and currency
@@ -52,6 +135,9 @@ conflict. The cost is visible in the other direction: precision fell
 flags chunks that merely carry different numbers or rules as contradictory
 when they are actually different facts that compose (a budget cap plus an
 approval threshold, a rate times a headcount, a policy plus its exception).
+Run 3's per-question records later showed four of the five multi-hop misses
+were label errors rather than auditor overshoot (see label correction
+above); the balance prompt changed no verdicts.
 Retrieval (0.99, same single miss) and abstention (12/13, over-abstention
 1/50) were unchanged, so the movement is purely auditor judgment at the
 conflict/combination boundary.
@@ -62,7 +148,7 @@ conflict/combination boundary.
 confidence):
 
 | Confidence bin | n | Mean confidence | Actual accuracy |
-|---|---|---|---|
+|---|---|---|---|---|
 | [0.0-0.2) | 0 | — | — |
 | [0.2-0.4) | 0 | — | — |
 | [0.4-0.6) | 0 | — | — |
@@ -82,8 +168,9 @@ be true simultaneously?"); different facts that combine (rate x headcount,
 budget cap + approval threshold, policy + narrower exception) are
 "sufficient" by combination, and a numeric difference alone is not a
 conflict when the numbers measure different quantities, units, or scopes.
-The supersession conflict rule is unchanged. The delta is unmeasured until
-the eval is rerun:
+The supersession conflict rule is unchanged. Run 3 measured the delta:
+verdicts identical to run 2 (57/63), ECE 0.0694 — see the run-3 section at
+the top of this file.
 
 ```bash
 python evals/run_evals.py --fresh && python evals/calibrate.py
@@ -98,7 +185,7 @@ python evals/run_evals.py --fresh && python evals/calibrate.py
 ### Headline
 
 | Metric | Vanilla RAG | Evidence Auditor |
-|---|---|---|
+|---|---|---|---|
 | Verdict accuracy (overall) | n/a (no verdicts) | **21/23 (91%)** |
 | Contradiction detection precision | n/a | **1.00** (7/7 flags correct) |
 | Contradiction detection recall | **0.00** (never flags) | **0.875** (7/8) |
@@ -131,7 +218,7 @@ logic. Raw first-run value was 6/8.
 Each of the 8 conflicting questions, from `results_raw_baseline.jsonl`:
 
 | Q | Baseline behavior | Label |
-|---|---|---|
+|---|---|---|---|
 | conflict-01 (PTO days) | Listed all three versions as a timeline; never said they conflict | presented-as-history |
 | conflict-02 (remote days) | Picked v3 as "current policy," older versions as "historical context" | presented-as-history |
 | conflict-03 (parental leave) | Answered "16 weeks" from v3 only; no mention of disagreement | **silent pick** |

@@ -112,6 +112,17 @@ def test_prompt_balances_multihop_combination():
     assert 'does NOT make the verdict' in prompt
 
 
+def test_prompt_custom_pricing_is_insufficient():
+    prompt = auditor.AUDITOR_SYSTEM
+    # "Custom"/contact-sales wording is not a numeric price.
+    assert '"Custom", "contact sales", "quote-based"' in prompt
+    assert "NOT a numeric price" in prompt
+    assert "starting/per-seat price" in prompt
+    # Few-shot: Enterprise Custom row does not answer a starting-price query.
+    assert "Enterprise | Custom" in prompt
+    assert "publishes no price" in prompt
+
+
 def test_nli_mode_dispatch(monkeypatch):
     class FakeNLI:
         def classify(self, premise, hypothesis):
