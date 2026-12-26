@@ -180,3 +180,4 @@ evidence-auditor/
 - [x] Multi-hop label correction (multihop-08/09/11/13 expected contradictory with gold current sources; runs 1–3 not rescored)
 - [x] Auditor prompt: "Custom"/contact-sales pricing is insufficient for numeric price questions
 - [x] Rerun eval under corrected labels + Custom-pricing rule (run 4: 62/63, only miss is the multihop-06 retrieval miss)
+- [x] Second use: design ported into Mindspace, a local multi-persona system — hybrid TF-IDF + local embeddings, auditor/resolver shadow then enforce, memory recall embeddings ([`docs/second-use-mindspace.md`](docs/second-use-mindspace.md))
